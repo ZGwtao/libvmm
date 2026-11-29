@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026, UNSW
+
+ SPDX-License-Identifier: BSD-2-Clause
+-->
+<system>
+    <memory_region name="guest_ram" size="0x1_0000" />
+    <memory_region name="guest_snapshot" size="0x1_0000" />
+    <memory_region name="gic_vcpu" size="0x1_000" phys_addr="0x8040000" />
+
+    <protection_domain name="VMM" priority="254">
+        <program_image path="vmm.elf" />
+
+        <map mr="guest_ram"
+             vaddr="0x40000000"
+             perms="rw"
+             setvar_vaddr="guest_ram_vaddr" />
+        <map mr="guest_snapshot"
+             vaddr="0x50000000"
+             perms="rw"
+             setvar_vaddr="guest_snapshot_vaddr" />
+
+        <virtual_machine name="refresh_guest">
+            <vcpu id="0" />
+
+            <map mr="guest_ram" vaddr="0x40000000" perms="rwx" />
+            <map mr="gic_vcpu" vaddr="0x8010000" perms="rw" cached="false" />
+        </virtual_machine>
+    </protection_domain>
+</system>
