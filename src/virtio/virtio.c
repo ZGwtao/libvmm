@@ -258,3 +258,14 @@ bool virtio_inject_interrupt(struct virtio_device *dev)
         return false;
     }
 }
+
+bool virtio_device_reset(virtio_device_t *dev)
+{
+    if (dev == NULL || dev->funs == NULL || dev->funs->device_reset == NULL) {
+        LOG_VMM_ERR("cannot reset an uninitialised VirtIO device\n");
+        return false;
+    }
+
+    dev->funs->device_reset(dev);
+    return true;
+}

@@ -116,6 +116,9 @@ struct virtq_desc *virtio_get_desc_ring(struct virtq *virtq);
 struct virtq_avail *virtio_get_avail_ring(struct virtq *virtq);
 struct virtq_used *virtio_get_used_ring(struct virtq *virtq);
 
+/* Restore an emulated device to the reset state defined by VirtIO. */
+bool virtio_device_reset(virtio_device_t *dev);
+
 /*
  * Given a descriptor head, walk the descriptor chain and compute the sum of the
  * length of all the desciptor chain's buffers
