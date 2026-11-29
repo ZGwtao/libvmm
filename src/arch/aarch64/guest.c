@@ -5,6 +5,7 @@
  */
 #include <string.h>
 #include <microkit.h>
+#include <sddf/util/cache.h>
 #include <libvmm/libvmm.h>
 
 /* Document referenced:
@@ -114,28 +115,68 @@ void guest_stop()
 {
     LOG_VMM("Stopping guest\n");
     microkit_vcpu_stop(GUEST_BOOT_VCPU_ID);
+    vcpu_set_on(GUEST_BOOT_VCPU_ID, false);
     LOG_VMM("Stopped guest\n");
 }
 
-bool guest_restart(uintptr_t guest_ram_vaddr, size_t guest_ram_size)
+bool guest_refresh_quiesced(const guest_refresh_t *refresh)
 {
-    LOG_VMM("Attempting to restart guest\n");
-    // First, stop the guest
-    microkit_vcpu_stop(GUEST_BOOT_VCPU_ID);
-    LOG_VMM("Stopped guest\n");
-    // Then, we need to clear all of RAM
-    LOG_VMM("Clearing guest RAM\n");
-    memset((char *)guest_ram_vaddr, 0, guest_ram_size);
-    // Copy back the images into RAM
-    // bool success = guest_init_images();
-    // if (!success) {
-    //     LOG_VMM_ERR("Failed to initialise guest images\n");
-    //     return false;
-    // }
+    if (refresh == NULL || refresh->ram_snapshot == NULL || refresh->ram_size == 0) {
+        LOG_VMM_ERR("invalid guest refresh configuration\n");
+        return false;
+    }
+
+    if (refresh->ram_vaddr == 0 || refresh->entry == 0) {
+        LOG_VMM_ERR("guest refresh requires RAM and entry addresses\n");
+        return false;
+    }
+
+    if (guest.num_vcpus != 1) {
+        LOG_VMM_ERR("guest refresh currently supports one vCPU\n");
+        return false;
+    }
+
+    /* The vCPU remains stopped until RAM and every stateful subsystem has
+     * returned to the snapshot's boot state. */
+    memcpy((void *)refresh->ram_vaddr, refresh->ram_snapshot, refresh->ram_size);
+
+    uintptr_t ram_end = refresh->ram_vaddr + refresh->ram_size;
+    if (refresh->sync_ram != NULL) {
+        refresh->sync_ram(refresh->ram_vaddr, ram_end);
+    } else {
+        cache_clean_and_invalidate(refresh->ram_vaddr, ram_end);
+    }
+
+    /* Discard architectural state left by the previous execution. */
     vcpu_reset(GUEST_BOOT_VCPU_ID);
-    // Now we need to re-initialise all the VMM state
-    // vmm_init();
-    // linux_start(GUEST_BOOT_VCPU_ID, kernel_pc, GUEST_DTB_VADDR, GUEST_INIT_RAM_DISK_VADDR);
-    LOG_VMM("Restarted guest\n");
-    return true;
+
+    /* Reset the vGIC before devices so a device reset cannot observe stale
+     * pending or active interrupt state. */
+    if (!virq_controller_reset()) {
+        LOG_VMM_ERR("failed to reset virtual interrupt state\n");
+        return false;
+    }
+
+    /* Device models live outside libvmm and must provide their own reset. */
+    if (refresh->reset_devices != NULL &&
+        !refresh->reset_devices(refresh->device_cookie)) {
+        LOG_VMM_ERR("failed to reset guest device state\n");
+        return false;
+    }
+
+    if (refresh->before_start != NULL) {
+        refresh->before_start(refresh->start_cookie);
+    }
+
+    /* guest_start installs a fresh user context, including x0 and the PC,
+     * before making the boot vCPU runnable again. */
+    return guest_start(refresh->entry, refresh->boot_arg, 0);
+}
+
+bool guest_refresh(const guest_refresh_t *refresh)
+{
+    /* Turn vcpu into quiescent state via vcpu_suspend */
+    guest_stop();
+
+    return guest_refresh_quiesced(refresh);
 }

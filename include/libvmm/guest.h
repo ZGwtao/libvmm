@@ -71,6 +71,36 @@ typedef struct arch_guest_init {
 
     struct guest_pci_init pci_init;
 } arch_guest_init_t;
+
+/* libvmm resets architectural and interrupt-controller state itself. This
+ * callback lets the VMM return application-specific devices to boot state. */
+typedef bool (*guest_refresh_devices_fn_t)(void *cookie);
+typedef void (*guest_refresh_ram_sync_fn_t)(uintptr_t start, uintptr_t end);
+typedef void (*guest_refresh_before_start_fn_t)(void *cookie);
+
+typedef struct guest_refresh {
+    /* Destination RAM mapping in the VMM and its immutable source snapshot. */
+    uintptr_t ram_vaddr;
+    const void *ram_snapshot;
+    size_t ram_size;
+
+    /* Initial program counter and x0 value for the boot vCPU. */
+    uintptr_t entry;
+    uintptr_t boot_arg;
+
+    /* Optional platform-specific synchronisation after restoring RAM. The
+     * default performs full cache maintenance for physical hardware. */
+    guest_refresh_ram_sync_fn_t sync_ram;
+
+    /* Optional reset for device state owned by the VMM application. */
+    guest_refresh_devices_fn_t reset_devices;
+    void *device_cookie;
+
+    /* Optional notification after all refresh work is complete and directly
+     * before the boot vCPU is restarted. */
+    guest_refresh_before_start_fn_t before_start;
+    void *start_cookie;
+} guest_refresh_t;
 #endif
 
 /* Initialise the architecture specific subsystems of the VMM library such as the
@@ -81,7 +111,20 @@ bool guest_init(arch_guest_init_t init_args);
 #if defined(CONFIG_ARCH_AARCH64)
 bool guest_start(uintptr_t kernel_pc, uintptr_t dtb, uintptr_t initrd);
 void guest_stop();
-bool guest_restart(uintptr_t guest_ram_vaddr, size_t guest_ram_size);
+/*
+ * Synchronously return a quiescent single-vCPU guest to a known snapshot.
+ * The caller must first stop sources that can inject new virtual interrupts;
+ * refresh fails if an IRQ is still resident in a hardware list register.
+ */
+bool guest_refresh(const guest_refresh_t *refresh);
+
+/*
+ * Refresh a vCPU that is already unable to execute, for example because it
+ * is blocked waiting for a VCPU-fault reply. Unlike guest_refresh(), this
+ * function does not suspend the vCPU before restoring its state.
+ */
+bool guest_refresh_quiesced(const guest_refresh_t *refresh);
+
 #elif defined(CONFIG_ARCH_X86_64)
 bool guest_paging_on(void);
 bool guest_in_64_bits(void);
