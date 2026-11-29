@@ -254,9 +254,30 @@ struct gic_redist_map redist[GUEST_MAX_NUM_VCPUS];
 struct gic_redist_sgi_ppi_map redist_sgi_ppi[GUEST_MAX_NUM_VCPUS];
 vgic_reg_t vgic_regs;
 
+void vgic_reset()
+{
+    for (size_t vcpu = 0; vcpu < guest.num_vcpus; vcpu++) {
+        vgic_vcpu_t *vcpu_state = &vgic.vgic_vcpu[vcpu];
+
+        memset(&vcpu_state->irq_queue, 0, sizeof(vcpu_state->irq_queue));
+
+        for (size_t i = 0; i < ARRAY_SIZE(vcpu_state->lr_shadow); i++) {
+            memset(&vcpu_state->lr_shadow[i], 0, sizeof(vcpu_state->lr_shadow[i]));
+            vcpu_state->lr_shadow[i].virq = VIRQ_INVALID;
+        }
+
+        vgic_redist_reset(&redist[vcpu], vcpu, vcpu == guest.num_vcpus - 1);
+        vgic_redist_sgi_ppi_reset(&redist_sgi_ppi[vcpu]);
+    }
+
+    vgic_dist_reset(&dist);
+}
+
 void vgic_init()
 {
     // @ivanv: audit
+    memset(&vgic, 0, sizeof(vgic));
+
     for (int i = 0; i < NUM_SLOTS_SPI_VIRQ; i++) {
         vgic.vspis[i].virq = VIRQ_INVALID;
     }
@@ -268,9 +289,6 @@ void vgic_init()
             vgic.vgic_vcpu[vcpu].lr_shadow[i].virq = VIRQ_INVALID;
         }
 
-        vgic_redist_reset(&redist[vcpu], vcpu, vcpu == guest.num_vcpus - 1);
-        vgic_redist_sgi_ppi_reset(&redist_sgi_ppi[vcpu]);
-
         vgic_regs.redist[vcpu] = &redist[vcpu];
         vgic_regs.sgi[vcpu] = &redist_sgi_ppi[vcpu];
     }
@@ -278,7 +296,7 @@ void vgic_init()
     vgic.registers = &vgic_regs;
     vgic_regs.dist = &dist;
 
-    vgic_dist_reset(&dist);
+    vgic_reset();
 }
 
 #endif

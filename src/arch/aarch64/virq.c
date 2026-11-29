@@ -10,6 +10,7 @@
 #include <libvmm/arch/aarch64/vgic/virq.h>
 
 extern guest_t guest;
+extern vgic_t vgic;
 
 /* Maps Microkit channel numbers with registered vIRQ */
 irq_routing_info_t virq_passthrough_map[MAX_PASSTHROUGH_IRQ] = { 0 };
@@ -67,6 +68,26 @@ bool virq_controller_init()
             }
         }
     }
+
+    return true;
+}
+
+bool virq_controller_reset()
+{
+    /*
+     * Hardware list registers cannot be cleared through the seL4 VCPU API.
+     * A controlled refresh therefore requires the guest to be quiescent.
+     */
+    for (size_t vcpu = 0; vcpu < guest.num_vcpus; vcpu++) {
+        for (size_t i = 0; i < ARRAY_SIZE(vgic.vgic_vcpu[vcpu].lr_shadow); i++) {
+            if (vgic.vgic_vcpu[vcpu].lr_shadow[i].virq != VIRQ_INVALID) {
+                LOG_VMM_ERR("cannot reset vGIC with IRQ in list register\n");
+                return false;
+            }
+        }
+    }
+
+    vgic_reset();
 
     return true;
 }

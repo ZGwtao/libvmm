@@ -63,6 +63,7 @@
 #define IRQ_BIT(irq) (1U << ((irq) % 32))
 
 void vgic_init();
+void vgic_reset();
 
 bool vgic_handle_fault_maintenance(size_t vcpu_id);
 

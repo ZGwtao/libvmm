@@ -112,6 +112,22 @@ static void vgic_dist_reset(struct gic_dist_map *gic_dist)
     gic_dist->component_id[3] = 0x000000b1; /* RO */
 }
 
+void vgic_reset()
+{
+    for (size_t vcpu = 0; vcpu < guest.num_vcpus; vcpu++) {
+        vgic_vcpu_t *vcpu_state = &vgic.vgic_vcpu[vcpu];
+
+        memset(&vcpu_state->irq_queue, 0, sizeof(vcpu_state->irq_queue));
+        for (size_t i = 0; i < ARRAY_SIZE(vcpu_state->lr_shadow); i++) {
+            memset(&vcpu_state->lr_shadow[i], 0, sizeof(vcpu_state->lr_shadow[i]));
+            vcpu_state->lr_shadow[i].virq = VIRQ_INVALID;
+        }
+    }
+
+    memset(&dist, 0, sizeof(dist));
+    vgic_dist_reset(&dist);
+}
+
 void vgic_init()
 {
     memset(&vgic, 0, sizeof(vgic_t));
@@ -134,8 +150,7 @@ void vgic_init()
     }
 
     vgic.registers = &dist;
-    memset(vgic.registers, 0, sizeof(struct gic_dist_map));
-    vgic_dist_reset(vgic_get_dist(vgic.registers));
+    vgic_reset();
 }
 
 #endif

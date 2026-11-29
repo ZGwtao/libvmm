@@ -70,6 +70,13 @@ typedef void (*virq_ack_fn_t)(irq_routing_info_t irq_routing_info, void *cookie)
  * On ARM, this is the virtual Generic Interrupt Controller (vGIC).
  */
 bool virq_controller_init();
+
+/*
+ * Reset guest-visible interrupt state while preserving registered routes.
+ * Returns false if an IRQ still occupies a hardware list register.
+ */
+bool virq_controller_reset();
+
 #elif defined(CONFIG_ARCH_X86)
 /*
  * Initialise the virtual LAPIC and I/O APIC.
