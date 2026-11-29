@@ -31,6 +31,18 @@
 
 extern guest_t guest;
 
+static psci_system_off_handler_t system_off_handler;
+
+bool psci_register_system_off_handler(psci_system_off_handler_t handler)
+{
+    if (handler == NULL || system_off_handler != NULL) {
+        return false;
+    }
+
+    system_off_handler = handler;
+    return true;
+}
+
 bool handle_psci(size_t vcpu_id, seL4_UserContext *regs, uint64_t fn_number, uint64_t hsr)
 {
     // @ivanv: write a note about what convention we assume, should we be checking
@@ -125,6 +137,10 @@ bool handle_psci(size_t vcpu_id, seL4_UserContext *regs, uint64_t fn_number, uin
         break;
     }
     case PSCI_SYSTEM_OFF:
+        if (system_off_handler != NULL) {
+            return system_off_handler(vcpu_id);
+        }
+
         // @refactor, is it guaranteed that the CPU that does the vCPU request
         // is the boot vcpu?
         guest_stop();

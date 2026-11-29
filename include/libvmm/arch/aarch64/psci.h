@@ -45,3 +45,7 @@ typedef enum psci {
  */
 
 bool handle_psci(size_t vcpu_id, seL4_UserContext *regs, uint64_t fn_number, uint64_t hsr);
+
+typedef bool (*psci_system_off_handler_t)(size_t vcpu_id);
+
+bool psci_register_system_off_handler(psci_system_off_handler_t handler);
