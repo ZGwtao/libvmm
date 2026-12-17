@@ -56,6 +56,13 @@ bool icc_sgi1r_el1_write(size_t vcpu_id, seL4_UserContext *regs, uint64_t data)
     return success;
 }
 
+bool icc_sre_el1_write(size_t vcpu_id, seL4_UserContext *regs, uint64_t data)
+{
+    /* The guest interface is permanently enabled, as advertised by read.
+     * Native GIC drivers commonly write that same value during init. */
+    return (data & 7) == 7;
+}
+
 bool icc_sre_el1_read(size_t vcpu_id, seL4_UserContext *regs, uint64_t *data)
 {
     uint64_t value = BIT(0) | /* "The System register interface for the current Security state is enabled." */

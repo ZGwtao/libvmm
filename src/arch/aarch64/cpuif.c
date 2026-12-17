@@ -85,7 +85,7 @@ static const aarch64_sysreg_info_t cpuif_reginfo[] = {
         .crm = 12,
         .opc2 = 5,
         .read_fn = icc_sre_el1_read,
-        .write_fn = NULL,
+        .write_fn = icc_sre_el1_write,
     },
 #endif
     /* See "Arm® Architecture Reference Manual for A-profile architecture"

@@ -14,3 +14,5 @@
 bool icc_sgi1r_el1_write(size_t vcpu_id, seL4_UserContext *regs, uint64_t data);
 
 bool icc_sre_el1_read(size_t vcpu_id, seL4_UserContext *regs, uint64_t *data);
+
+bool icc_sre_el1_write(size_t vcpu_id, seL4_UserContext *regs, uint64_t data);
